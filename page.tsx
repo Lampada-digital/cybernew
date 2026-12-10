@@ -1,18 +1,17 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { getCurrentUser } from "@/lib/auth";
 import { getDb } from "@/lib/mongodb";
-import { LogoutButton } from "@/components/logout-button";
+
 export const dynamic = "force-dynamic";
-export default async function AdminPage() {
-  const user = await getCurrentUser();
-  if (!user) redirect("/login");
-  if (user.role !== "admin") redirect("/painel");
-  const db = await getDb();
-  const [students,courses,users] = await Promise.all([
-    db.collection("users").countDocuments({role:"student"}),
-    db.collection("courses").countDocuments(),
-    db.collection("users").countDocuments()
-  ]);
-  return <><header className="container nav"><Link className="brand" href="/">CYBER <span>ACADEMY</span></Link><LogoutButton/></header><main className="container"><div className="eyebrow">ADMINISTRAÇÃO INSTITUCIONAL</div><h1 style={{fontSize:42,marginTop:12}}>Painel administrativo</h1><p className="muted">Olá, {user.name}. Visão geral da instituição.</p><div className="grid" style={{marginTop:30}}><div className="card"><div className="eyebrow">USUÁRIOS</div><div className="stat">{users}</div><p className="muted">Contas cadastradas</p></div><div className="card"><div className="eyebrow">ALUNOS</div><div className="stat">{students}</div><p className="muted">Alunos ativos</p></div><div className="card"><div className="eyebrow">CURSOS</div><div className="stat">{courses}</div><p className="muted">Cursos cadastrados</p></div></div><section className="card" style={{marginTop:25}}><h2>Módulos da plataforma</h2><p className="muted">Esta primeira versão estabelece autenticação, perfis e indicadores básicos. O gerenciamento completo de cursos, matrículas, financeiro e secretaria será implementado nas próximas entregas.</p></section></main></>;
+
+export default async function Home() {
+  let courses: { _id: unknown; title: string; category?: string; description?: string; workload?: number }[] = [];
+  try {
+    const db = await getDb();
+    courses = await db.collection("courses").find({ status: "published" }).sort({ createdAt: -1 }).limit(6).toArray() as typeof courses;
+  } catch { /* A home page still renders while Atlas is being configured. */ }
+
+  return <><header className="container nav"><Link className="brand" href="/">CYBER <span>ACADEMY</span></Link><nav style={{display:"flex",gap:18,alignItems:"center"}}><Link href="/cursos">Cursos</Link><Link href="/login">Entrar</Link><Link className="btn" href="/cadastro">Começar agora</Link></nav></header>
+  <main className="container"><section style={{maxWidth:760,padding:"45px 0 60px"}}><div className="eyebrow">EST. 2022 · EDUCAÇÃO · TECNOLOGIA</div><h1 style={{marginTop:18}}>Conhecimento que transforma. <span style={{color:"var(--teal)"}}>Carreiras que evoluem.</span></h1><p className="muted" style={{fontSize:18,lineHeight:1.7}}>Uma experiência de aprendizagem digital com estrutura acadêmica, formação prática e tecnologia para preparar você para o futuro.</p><div style={{display:"flex",gap:12,flexWrap:"wrap",marginTop:28}}><Link className="btn" href="/cursos">Explorar cursos</Link><Link className="btn secondary" href="/cadastro">Criar minha conta</Link></div></section>
+  <section><div className="eyebrow">FORMAÇÃO</div><h2 style={{marginTop:10}}>Cursos em destaque</h2>{courses.length ? <div className="grid">{courses.map(c=><article className="card" key={String(c._id)}><div className="eyebrow">{c.category || "Cyber Academy"}</div><h3>{c.title}</h3><p className="muted">{c.description || "Conheça esta formação."}</p><p className="muted">{c.workload ? `${c.workload} horas` : "Formação online"}</p></article>)}</div> : <div className="card"><h3>Novas formações em breve</h3><p className="muted">O catálogo será atualizado pela equipe acadêmica.</p></div>}</section></main>
+  <footer><div className="container">© {new Date().getFullYear()} Cyber Academy. Educação, tecnologia e inovação.</div></footer></>;
 }
